@@ -1,27 +1,30 @@
-# Local PDF and DOCX Category Extractor
+# Local Research-Document Extraction Experiments
 
-An experimental collection of Python implementations for extracting structured research details from local PDF and DOCX files. The versioned directories (`v1`–`v8`) represent separate iterations, not a single stable release. This guide documents the direct extraction path in `v5`.
+This repository contains versioned Python experiments for extracting text and research metadata from PDF and DOCX documents with local language models. The examples combine PyMuPDF or `python-docx` text extraction with Ollama prompts; some versions also explore embeddings, ChromaDB, and LlamaIndex retrieval.
 
-## What it does
+The repository is exploratory rather than a packaged application. The most direct, runnable category-extraction path documented here is `v5/app.py`. It sends the first 3,000 characters of extracted text to the configured Ollama model and prints a free-form response. It does **not** currently validate JSON schemas, attach citations, or coordinate multiple agents.
 
-The `v5` command-line flow reads text from a PDF or DOCX, inserts up to 3,000 characters into the category-extraction prompt, and asks a locally served Ollama model to produce a textual response. The repository also contains separate retrieval/indexing experiments using LlamaIndex and Chroma; those paths vary by version and are not required for the command below.
+## Current extraction path (`v5`)
 
 ```mermaid
 flowchart LR
     A[PDF or DOCX] --> B[PyMuPDF or python-docx]
-    B --> C[Extracted text]
+    B --> C[Extract document text]
     C --> D[Prompt template<br/>first 3,000 characters]
-    D --> E[Local Ollama model]
-    E --> F[Text response for review]
+    D --> E[Ollama<br/>granite3.1-dense:2b]
+    E --> F[Free-form extraction text]
+    F --> G[Human checks source document]
 ```
+
+The repository also contains separate RAG prototypes. Their implementation differs by version; they are not required for the direct extraction example below.
 
 ## Requirements
 
 - Python 3.10 or later
-- [Ollama](https://ollama.com/) installed and running locally
-- The model used by the `v5` direct extraction path: `granite3.1-dense:2b`
+- Ollama installed and running locally
+- The direct `v5` path uses the Ollama model `granite3.1-dense:2b`
 
-The repository does not currently provide a pinned dependency lockfile. Install the libraries imported by the selected version in an isolated environment; the following covers the `v5` examples:
+There is no checked-in dependency lockfile. In a virtual environment, install the packages imported by the `v5` scripts:
 
 ```bash
 python -m venv .venv
@@ -39,7 +42,7 @@ ollama serve
 ollama pull granite3.1-dense:2b
 ```
 
-## Run the `v5` example
+## Run and sample I/O
 
 From the repository root:
 
@@ -47,35 +50,67 @@ From the repository root:
 python v5/app.py
 ```
 
-Choose option `1` and provide a PDF or DOCX path when prompted. Keep documents in a location appropriate for local processing; generated model responses should be checked against the source document.
-
-### Example
-
-Input:
+Choose `1` and enter a local PDF or DOCX file path. For example:
 
 ```text
+=== PDF/DOCX Category Extraction & Research Helper ===
+1) Extract categories from a file
+2) Analyze text stats (toy GAM demo)
+0) Exit
 Choose: 1
-Enter the path of the file to extract categories from: v5/docs/research-paper.pdf
+Enter the path of the file to extract categories from: ./papers/example.pdf
 ```
 
-Illustrative response shape (the actual wording depends on the document and model):
+The response depends on the document and local model. It is printed as free-form text, for example:
 
 ```text
-Title: Example paper title
-Datasets: Example dataset named in the document
-Methods: Methods explicitly described in the document
+Extracting categories from file: ./papers/example.pdf
+
+=== Extracted Categories ===
+Title: <title inferred from the supplied document text>
+Datasets: <datasets mentioned in the supplied document text>
 ```
 
-## Limitations
+The sample is illustrative: output is not deterministic, structured JSON, or guaranteed to include citations. Check each extracted value against the source.
 
-- The direct `v5` path truncates its prompt context to 3,000 characters; relevant details later in a document may be missed.
-- Responses are free-form text, not schema-validated JSON, and the implementation does not attach citations to extracted fields.
-- The versioned examples have different dependencies and behavior. Review the chosen version before using it; outputs are research aids, not verified facts.
-- This project does not provide a production service, access controls, or a clinical decision system.
+## Repository map
+
+- `v1/`–`v8/` — independent iterations with differing extraction and retrieval experiments
+- `v5/app.py` — interactive CLI and direct PDF/DOCX extraction path described above
+- `v5/agent.py` — Ollama embedding/retrieval experiments and a LlamaIndex query engine
+- `v5/prompts.py` — category extraction prompt
+
+## Known limitations
+
+- Direct extraction truncates document text to 3,000 characters; relevant content later in the file can be omitted.
+- Outputs are free-form and do not have field-level source citations or deterministic schema checks.
+- Local inference requires compatible Ollama models to be installed; RAG code paths have additional dependencies and model requirements.
+- The versioned scripts contain experimental code and should be inspected before use. This repository is not a validated clinical, legal, or research decision system.
+- Documents are processed by local software, but review Ollama configuration and model provenance before using confidential material.
+
+## Interview design exercise: automated documentation pipeline
+
+The following is a **proposed system-design exercise**, not a feature currently implemented in this repository. A production design could parse documentation into typed blocks, run examples in an isolated environment, draft updates with retrieval over versioned SDK references, and require a person to approve changes before publication.
+
+```mermaid
+flowchart LR
+    A[Git push or source event] --> B[Markdown and OpenAPI AST extractor]
+    B --> C[Sandboxed example runner]
+    C --> D[LLM draft with versioned RAG context]
+    D --> E[Schema, citation, and diff evaluator]
+    E -->|checks pass| F[Human review UI and pull request]
+    E -->|failure| G[Diagnostic report]
+    G --> F
+    F --> H[Static site publish after approval]
+```
+
+Useful evaluation cases for a future implementation include rejecting invented API parameters, detecting stale source versions, checking that each factual claim maps to a retrieved source span, and reporting rate-limit failures without silently treating them as successful output. The review UI should expose the proposed diff, source references, execution logs, and retry status so a reviewer can make an informed decision.
+
+For high-volume evaluation, a D3 view could chart citation coverage, schema failures, and execution outcomes by SDK version. A small dependency graph can use WebGL only if repository and symbol counts make canvas rendering useful; visualizations should complement, not replace, accessible tables and textual diagnostics.
 
 ## Contributing
 
-Keep changes focused, document the affected version, and include a reproducible example when changing extraction behavior. Never commit private documents, generated model output containing sensitive information, or credentials.
+Keep changes scoped to a documented version, include reproducible input and output examples, and distinguish implemented behavior from design proposals. Do not commit private documents, generated output containing sensitive information, or credentials.
 
 ## License
 
