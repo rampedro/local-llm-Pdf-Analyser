@@ -90,23 +90,24 @@ The sample is illustrative: output is not deterministic, structured JSON, or gua
 
 ## Interview design exercise: automated documentation pipeline
 
-The following is a **proposed system-design exercise**, not a feature currently implemented in this repository. A production design could parse documentation into typed blocks, run examples in an isolated environment, draft updates with retrieval over versioned SDK references, and require a person to approve changes before publication.
+The following is a **proposed system-design exercise**, not a feature currently implemented in this repository. A production design could parse documentation into typed blocks, run examples in an isolated environment, and separate draft generation from independent verification. Keep schema validation deterministic and outside the LLM; require a person to approve changes before publication.
 
 ```mermaid
 flowchart LR
     A[Git push or source event] --> B[Markdown and OpenAPI AST extractor]
     B --> C[Sandboxed example runner]
-    C --> D[LLM draft with versioned RAG context]
-    D --> E[Schema, citation, and diff evaluator]
-    E -->|checks pass| F[Human review UI and pull request]
-    E -->|failure| G[Diagnostic report]
-    G --> F
-    F --> H[Static site publish after approval]
+    C --> D[Planner agent<br/>draft with versioned RAG sources]
+    D --> E[Verifier agent<br/>check claims against retrieved spans]
+    E --> F[Deterministic schema and diff evaluator]
+    F -->|checks pass| G[Human review UI and pull request]
+    F -->|failure| H[Diagnostic report]
+    H --> G
+    G --> I[Static site publish after approval]
 ```
 
-Useful evaluation cases for a future implementation include rejecting invented API parameters, detecting stale source versions, checking that each factual claim maps to a retrieved source span, and reporting rate-limit failures without silently treating them as successful output. The review UI should expose the proposed diff, source references, execution logs, and retry status so a reviewer can make an informed decision.
+Useful evaluation cases for a future implementation include rejecting invented API parameters, detecting stale source versions, checking that each factual claim maps to a retrieved source span, and reporting rate-limit failures without silently treating them as successful output. The review UI should expose the proposed diff, source references, execution logs, schema errors, and retry status so a reviewer can make an informed decision. Retries should be bounded and distinguish transient rate limits from invalid output.
 
-For high-volume evaluation, a D3 view could chart citation coverage, schema failures, and execution outcomes by SDK version. A small dependency graph can use WebGL only if repository and symbol counts make canvas rendering useful; visualizations should complement, not replace, accessible tables and textual diagnostics.
+For high-volume evaluation, a D3 view could chart citation coverage, schema failures, and execution outcomes by SDK version. A small dependency graph can use WebGL only if repository and symbol counts make canvas rendering useful; visualizations should complement, not replace, accessible tables and textual diagnostics. Any Cyber-Gold/Emerald-Leaf palette or glass-like styling would be a future design choice, not a feature of this CLI; use text and icons as well as color to communicate validation state.
 
 ## Contributing
 
